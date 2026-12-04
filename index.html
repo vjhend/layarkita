@@ -1,1481 +1,1012 @@
 <!DOCTYPE html>
 <html lang="id" class="dark">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LayarKita Remote - Screen Sharing Jarak Jauh WebRTC P2P</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts: Inter -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <!-- Lucide Icons -->
-    <script src="https://unpkg.com/lucide@latest"></script>
-    <!-- PeerJS CDN untuk WebRTC P2P Lintas Internet -->
-    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                    },
-                    colors: {
-                        slate: {
-                            950: '#07090f',
-                            900: '#0f172a',
-                            850: '#162033',
-                            800: '#1e293b',
-                            700: '#334155',
-                        }
-                    }
-                }
-            }
-        }
-    </script>
-    <style>
-        ::-webkit-scrollbar {
-            width: 6px;
-            height: 6px;
-        }
-        ::-webkit-scrollbar-track {
-            background: #0f172a;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #334155;
-            border-radius: 9999px;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-            background: #475569;
-        }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>LayarKita Remote — WebRTC Screen Share Jarak Jauh</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
 
-        /* Animasi pulse untuk status perekaman */
-        @keyframes pulse-ring {
-            0% { transform: scale(0.85); opacity: 0.85; }
-            70% { transform: scale(2.1); opacity: 0; }
-            100% { transform: scale(2.1); opacity: 0; }
-        }
-        .rec-dot::before {
-            content: '';
-            position: absolute;
-            inset: 0;
-            border-radius: 9999px;
-            background-color: #ef4444;
-            animation: pulse-ring 1.5s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
-        }
+    body {
+      background-color: #070b14;
+      color: #f1f5f9;
+      overflow-x: hidden;
+    }
 
-        /* Animasi reaksi melayang di atas layar */
-        @keyframes float-up {
-            0% { transform: translateY(0) scale(0.8); opacity: 0; }
-            15% { opacity: 1; transform: translateY(-15px) scale(1.1); }
-            85% { opacity: 1; }
-            100% { transform: translateY(-140px) scale(1); opacity: 0; }
-        }
-        .reaction-bubble {
-            animation: float-up 2.6s ease-out forwards;
-        }
-    </style>
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+    /* Theater / Full-Viewport Mode untuk iPhone & iPad */
+    body.theater-active {
+      overflow: hidden !important;
+      height: 100dvh !important;
+    }
+    body.theater-active header,
+    body.theater-active #sidebarPanel,
+    body.theater-active #bottomToolbar {
+      display: none !important;
+    }
+    body.theater-active main {
+      padding: 0 !important;
+      max-width: 100% !important;
+      height: 100dvh !important;
+    }
+    body.theater-active #mainGrid {
+      display: block !important;
+      height: 100dvh !important;
+    }
+    body.theater-active #stageColumn {
+      height: 100dvh !important;
+    }
+    body.theater-active #videoStageWrapper {
+      position: fixed !important;
+      inset: 0 !important;
+      width: 100vw !important;
+      height: 100dvh !important;
+      border-radius: 0 !important;
+      border: none !important;
+      z-index: 9999 !important;
+      background: #000 !important;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+
+    /* Animasi Reaksi Melayang */
+    @keyframes floatUp {
+      0% { transform: translateY(0) scale(0.7); opacity: 0; }
+      15% { opacity: 1; transform: translateY(-20px) scale(1.15); }
+      100% { transform: translateY(-220px) scale(1); opacity: 0; }
+    }
+    .floating-emoji {
+      position: absolute;
+      bottom: 75px;
+      font-size: 2.2rem;
+      pointer-events: none;
+      animation: floatUp 2.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      z-index: 40;
+      filter: drop-shadow(0 4px 12px rgba(0,0,0,0.6));
+    }
+
+    /* Laser Pointer Glow */
+    .laser-dot {
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #ff1e56;
+      box-shadow: 0 0 12px 4px rgba(255, 30, 86, 0.85), 0 0 24px 8px rgba(255, 30, 86, 0.45);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 45;
+      transition: left 0.04s linear, top 0.04s linear;
+    }
+
+    @keyframes pulseRec {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.25; }
+    }
+    .rec-dot {
+      animation: pulseRec 1.1s infinite;
+    }
+  </style>
 </head>
-<body class="bg-slate-950 text-slate-100 font-sans antialiased min-h-screen flex flex-col selection:bg-indigo-500 selection:text-white overflow-x-hidden">
+<body class="min-h-screen flex flex-col selection:bg-cyan-500/30 selection:text-cyan-200">
 
-    <!-- Container Notifikasi Toast -->
-    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
-
-    <!-- Header / Navbar -->
-    <header class="bg-slate-900/85 backdrop-blur-md border-b border-slate-800 sticky top-0 z-30">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
-            <!-- Logo & Brand -->
-            <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center shadow-lg shadow-indigo-500/25 shrink-0">
-                    <i data-lucide="globe" class="w-5 h-5 text-white"></i>
-                </div>
-                <div>
-                    <div class="flex items-center gap-2">
-                        <h1 class="font-bold text-base sm:text-lg tracking-tight text-white">LayarKita</h1>
-                        <span class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-400 border border-indigo-500/30">Remote P2P</span>
-                    </div>
-                    <p class="text-[11px] text-slate-400 hidden sm:block">Screen Sharing Lintas Perangkat via WebRTC</p>
-                </div>
-            </div>
-
-            <!-- Switcher Mode Utama (Presenter vs Viewer) -->
-            <div class="flex items-center bg-slate-950 p-1 rounded-xl border border-slate-800">
-                <button id="tab-btn-presenter" onclick="switchMode('presenter')" class="flex items-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition bg-indigo-600 text-white shadow">
-                    <i data-lucide="screen-share" class="w-3.5 h-3.5"></i>
-                    <span>Presenter</span>
-                </button>
-                <button id="tab-btn-viewer" onclick="switchMode('viewer')" class="flex items-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition text-slate-400 hover:text-white">
-                    <i data-lucide="tv" class="w-3.5 h-3.5"></i>
-                    <span>Viewer</span>
-                </button>
-            </div>
-
-            <!-- Status Jaringan Signaling -->
-            <div class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-800/80 border border-slate-700 text-xs font-medium text-slate-300">
-                <span id="signaling-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
-                <span id="signaling-text">Menghubungkan Signaling...</span>
-            </div>
+  <!-- HEADER -->
+  <header class="border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+          <svg class="w-5 h-5 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <rect x="2" y="3" width="20" height="14" rx="2.5"></rect>
+            <path d="M8 21h8M12 17v4"></path>
+          </svg>
         </div>
-    </header>
-
-    <!-- Main Workspace -->
-    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
-        
-        <!-- KOLOM KIRI (8 Kolom): Stage Video Player, Pointer Laser & Kontrol Utama -->
-        <div class="lg:col-span-8 flex flex-col gap-4">
-            
-            <!-- Stage Video Utama -->
-            <div id="video-stage" class="relative w-full aspect-video bg-slate-900 rounded-2xl border border-slate-800 overflow-hidden shadow-2xl flex items-center justify-center group select-none">
-                
-                <!-- Elemen Video WebRTC -->
-                <video id="remote-or-local-video" autoplay playsinline class="w-full h-full object-contain hidden bg-black"></video>
-
-                <!-- Layer Interaktif Pointer Laser & Reaksi -->
-                <div id="interaction-layer" class="hidden absolute inset-0 z-10 cursor-crosshair">
-                    <!-- Kursor Laser Jarak Jauh -->
-                    <div id="remote-laser" class="hidden absolute pointer-events-none -translate-x-1/2 -translate-y-1/2 transition-all duration-75 z-20">
-                        <div class="w-5 h-5 rounded-full bg-rose-500/40 border-2 border-rose-400 flex items-center justify-center shadow-[0_0_15px_rgba(244,63,94,0.9)]">
-                            <div class="w-1.5 h-1.5 rounded-full bg-white"></div>
-                        </div>
-                        <span id="remote-laser-label" class="mt-1 block px-1.5 py-0.5 rounded bg-rose-600 text-[10px] font-semibold text-white whitespace-nowrap shadow">Viewer</span>
-                    </div>
-                </div>
-
-                <!-- Container Animasi Reaksi Emoji -->
-                <div id="reactions-overlay" class="absolute bottom-16 right-6 pointer-events-none z-20 flex flex-col items-center"></div>
-
-                <!-- HUD Atas: Status Live, Recording, Kualitas Koneksi & Latensi -->
-                <div id="stream-hud" class="hidden absolute top-3.5 left-3.5 right-3.5 flex flex-wrap items-center justify-between gap-2 z-20 pointer-events-none">
-                    <div class="flex items-center gap-2">
-                        <!-- Badge LIVE -->
-                        <div id="hud-live-badge" class="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-500/20 backdrop-blur-md border border-emerald-500/40 text-emerald-300 text-xs font-semibold">
-                            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                            <span id="hud-live-label">LIVE P2P</span>
-                        </div>
-
-                        <!-- Badge REC -->
-                        <div id="hud-rec-badge" class="hidden items-center gap-2 px-3 py-1 rounded-lg bg-red-500/20 backdrop-blur-md border border-red-500/40 text-red-300 text-xs font-semibold">
-                            <span class="relative w-2 h-2 rounded-full bg-red-500 rec-dot"></span>
-                            <span>REC</span>
-                            <span id="rec-timer" class="font-mono text-white">00:00</span>
-                        </div>
-                    </div>
-
-                    <!-- Metrik Teknis (Resolusi, FPS, Ping/Latensi) -->
-                    <div class="flex items-center gap-2 px-3 py-1 rounded-lg bg-slate-950/80 backdrop-blur-md border border-white/10 text-xs font-mono text-slate-300">
-                        <span id="hud-res">0x0</span>
-                        <span class="text-slate-600">|</span>
-                        <span id="hud-fps">0 FPS</span>
-                        <span id="hud-ping-wrapper" class="hidden items-center gap-1.5">
-                            <span class="text-slate-600">|</span>
-                            <span id="hud-ping-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-                            <span id="hud-ping">0 ms</span>
-                        </span>
-                    </div>
-                </div>
-
-                <!-- Empty State: Tampilan Awal Presenter -->
-                <div id="empty-presenter" class="flex flex-col items-center justify-center text-center p-6 sm:p-10 max-w-md">
-                    <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-slate-800/90 border border-slate-700 flex items-center justify-center mb-5 shadow-inner">
-                        <i data-lucide="cast" class="w-8 h-8 sm:w-10 sm:h-10 text-indigo-400"></i>
-                    </div>
-                    <h2 class="text-lg sm:text-xl font-semibold text-white mb-2">Siap Membagikan Layar Jarak Jauh</h2>
-                    <p class="text-xs sm:text-sm text-slate-400 leading-relaxed mb-6">
-                        Pilih jendela atau layar monitor Anda, lalu bagikan <span class="text-indigo-300 font-medium">Kode Room</span> atau <span class="text-indigo-300 font-medium">Link URL</span> ke perangkat lain di mana pun berada.
-                    </p>
-                    <button onclick="startPresenterShare()" class="inline-flex items-center gap-2.5 px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm shadow-lg shadow-indigo-600/30 transition active:scale-95">
-                        <i data-lucide="screen-share" class="w-4 h-4"></i>
-                        <span>Pilih Layar & Mulai Siaran</span>
-                    </button>
-                </div>
-
-                <!-- Empty State: Tampilan Awal Viewer -->
-                <div id="empty-viewer" class="hidden flex-col items-center justify-center text-center p-6 sm:p-10 max-w-md">
-                    <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-slate-800/90 border border-slate-700 flex items-center justify-center mb-5 shadow-inner">
-                        <i data-lucide="monitor-play" class="w-8 h-8 sm:w-10 sm:h-10 text-violet-400"></i>
-                    </div>
-                    <h2 class="text-lg sm:text-xl font-semibold text-white mb-2">Tonton Layar Perangkat Jarak Jauh</h2>
-                    <p class="text-xs sm:text-sm text-slate-400 leading-relaxed mb-5">
-                        Masukkan <span class="text-slate-200 font-medium">Kode Room</span> dari perangkat Presenter pada panel di samping untuk terhubung secara langsung (P2P).
-                    </p>
-                    <div id="viewer-connecting-spinner" class="hidden items-center gap-2.5 px-4 py-2 rounded-xl bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 text-xs sm:text-sm">
-                        <i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i>
-                        <span>Menghubungkan ke perangkat presenter...</span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Control Dock Bawah Video -->
-            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3 shadow-lg">
-                
-                <!-- Kontrol Utama Kiri (Berbeda untuk Presenter vs Viewer) -->
-                <div class="flex items-center gap-2">
-                    <!-- Tombol Presenter -->
-                    <div id="controls-presenter" class="flex items-center gap-2">
-                        <button id="btn-start-share" onclick="startPresenterShare()" class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-sm transition shadow-md shadow-indigo-600/20 active:scale-95">
-                            <i data-lucide="screen-share" class="w-4 h-4"></i>
-                            <span>Mulai Share</span>
-                        </button>
-                        <button id="btn-stop-share" onclick="stopPresenterShare()" class="hidden items-center gap-2 px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-medium text-sm transition shadow-md shadow-red-600/20 active:scale-95">
-                            <i data-lucide="screen-share-off" class="w-4 h-4"></i>
-                            <span>Hentikan</span>
-                        </button>
-                    </div>
-
-                    <!-- Tombol Viewer -->
-                    <div id="controls-viewer" class="hidden items-center gap-2">
-                        <button id="btn-viewer-disconnect" onclick="disconnectFromPresenter()" disabled class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-red-600/90 hover:bg-red-500 disabled:opacity-40 disabled:pointer-events-none text-white font-medium text-sm transition active:scale-95">
-                            <i data-lucide="phone-off" class="w-4 h-4"></i>
-                            <span>Putuskan</span>
-                        </button>
-                        <button id="btn-viewer-unmute" onclick="toggleViewerAudio()" disabled class="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-200 border border-slate-700 text-sm font-medium transition active:scale-95" title="Aktifkan/Matikan Suara">
-                            <i id="viewer-audio-icon" data-lucide="volume-2" class="w-4 h-4 text-emerald-400"></i>
-                            <span id="viewer-audio-text" class="hidden sm:inline">Suara Aktif</span>
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Bar Reaksi Cepat & Pointer (Aktif saat stream berjalan) -->
-                <div id="quick-reactions-bar" class="hidden items-center gap-1 bg-slate-950/90 px-2 py-1 rounded-xl border border-slate-800">
-                    <button onclick="sendReaction('👍')" class="p-1.5 hover:bg-slate-800 rounded-lg text-base transition active:scale-125" title="Kirim Jempol">👍</button>
-                    <button onclick="sendReaction('👏')" class="p-1.5 hover:bg-slate-800 rounded-lg text-base transition active:scale-125" title="Tepuk Tangan">👏</button>
-                    <button onclick="sendReaction('🔥')" class="p-1.5 hover:bg-slate-800 rounded-lg text-base transition active:scale-125" title="Mantap">🔥</button>
-                    <button onclick="sendReaction('❓')" class="p-1.5 hover:bg-slate-800 rounded-lg text-base transition active:scale-125" title="Ada Pertanyaan">❓</button>
-                    <div class="h-4 w-[1px] bg-slate-800 mx-1"></div>
-                    <button id="btn-toggle-laser" onclick="toggleLaserPointer()" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800 transition" title="Klik/geser di layar untuk menunjuk dengan laser jarak jauh">
-                        <i data-lucide="crosshair" class="w-3.5 h-3.5 text-rose-400"></i>
-                        <span class="hidden md:inline">Laser</span>
-                    </button>
-                </div>
-
-                <!-- Kontrol Media Universal: Rekam, Screenshot, PiP, Fullscreen -->
-                <div class="flex items-center gap-2">
-                    <button id="btn-record" onclick="toggleRecording()" disabled class="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-200 border border-slate-700 text-xs sm:text-sm font-medium transition active:scale-95" title="Rekam Layar (.webm)">
-                        <span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>
-                        <span id="record-btn-text">Rekam</span>
-                    </button>
-
-                    <button id="btn-screenshot" onclick="takeScreenshot()" disabled class="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-200 border border-slate-700 text-xs sm:text-sm font-medium transition active:scale-95" title="Ambil Screenshot (.png)">
-                        <i data-lucide="camera" class="w-4 h-4 text-sky-400"></i>
-                        <span class="hidden sm:inline">Foto</span>
-                    </button>
-
-                    <button id="btn-pip" onclick="togglePiP()" disabled class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-200 border border-slate-700 transition active:scale-95" title="Picture-in-Picture">
-                        <i data-lucide="picture-in-picture-2" class="w-4 h-4"></i>
-                    </button>
-
-                    <button id="btn-fullscreen" onclick="toggleFullscreen()" disabled class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-200 border border-slate-700 transition active:scale-95" title="Layar Penuh">
-                        <i data-lucide="maximize" class="w-4 h-4"></i>
-                    </button>
-                </div>
-            </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-extrabold text-base sm:text-lg tracking-tight text-white">LayarKita <span class="text-cyan-400">Remote</span></h1>
+            <span class="hidden sm:inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">P2P WebRTC</span>
+          </div>
+          <p class="text-[11px] text-slate-400 hidden sm:block">Screen Share Jarak Jauh &bull; iOS/iPadOS Optimized</p>
         </div>
+      </div>
 
-        <!-- KOLOM KANAN (4 Kolom): Panel Koneksi Jarak Jauh, Pengaturan, Chat P2P & Galeri -->
-        <div class="lg:col-span-4 flex flex-col gap-5">
-            
-            <!-- PANEL 1A: KONEKSI & PENGATURAN PRESENTER -->
-            <div id="sidebar-presenter" class="space-y-5">
-                <!-- Kartu Kode Room & Share Link -->
-                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg">
-                    <div class="flex items-center justify-between mb-3">
-                        <div class="flex items-center gap-2">
-                            <i data-lucide="share-2" class="w-4 h-4 text-indigo-400"></i>
-                            <h3 class="font-semibold text-sm text-white">Kode Sesi & Link Undangan</h3>
-                        </div>
-                        <span id="viewer-count-badge" class="px-2.5 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-[11px] font-semibold text-indigo-300">0 Penonton</span>
-                    </div>
+      <!-- Mode Switcher -->
+      <div class="flex items-center bg-slate-900 p-1 rounded-xl border border-slate-800">
+        <button id="tabPresenter" onclick="switchRole('presenter')" class="px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-cyan-500 text-slate-950 shadow">
+          Presenter (Kirim)
+        </button>
+        <button id="tabViewer" onclick="switchRole('viewer')" class="px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-400 hover:text-white">
+          Viewer (Tonton)
+        </button>
+      </div>
 
-                    <p class="text-xs text-slate-400 mb-3">
-                        Kirimkan kode atau tautan di bawah ini ke perangkat jarak jauh untuk mulai menonton layar Anda:
-                    </p>
-
-                    <!-- Kode Room ID -->
-                    <div class="mb-3">
-                        <label class="block text-[11px] font-medium text-slate-400 mb-1">KODE ROOM UNIK</label>
-                        <div class="flex items-center gap-2">
-                            <input type="text" id="my-room-id" readonly value="Membuat kode..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-mono font-semibold text-indigo-300 focus:outline-none">
-                            <button onclick="copyText('my-room-id', 'Kode Room berhasil disalin!')" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition shrink-0 active:scale-95" title="Salin Kode Room">
-                                <i data-lucide="copy" class="w-4 h-4"></i>
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Link URL Otomatis -->
-                    <div>
-                        <label class="block text-[11px] font-medium text-slate-400 mb-1">LINK LANGSUNG (AUTO-JOIN)</label>
-                        <div class="flex items-center gap-2">
-                            <input type="text" id="my-share-url" readonly value="Menyiapkan tautan..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-slate-300 focus:outline-none">
-                            <button onclick="copyText('my-share-url', 'Link undangan berhasil disalin!')" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition shrink-0 flex items-center gap-1.5 active:scale-95">
-                                <i data-lucide="link" class="w-3.5 h-3.5"></i>
-                                <span>Salin</span>
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Daftar Device Penonton Terhubung -->
-                    <div class="mt-4 pt-3.5 border-t border-slate-800">
-                        <p class="text-[11px] font-medium text-slate-400 mb-2">PERANGKAT TERHUBUNG</p>
-                        <div id="connected-viewers-list" class="space-y-1.5 max-h-28 overflow-y-auto">
-                            <p class="text-xs text-slate-500 italic">Belum ada perangkat jarak jauh yang bergabung.</p>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Kartu Pengaturan Video & Audio -->
-                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg">
-                    <div class="flex items-center gap-2 mb-3.5">
-                        <i data-lucide="sliders-horizontal" class="w-4 h-4 text-indigo-400"></i>
-                        <h3 class="font-semibold text-sm text-white">Kualitas Siaran</h3>
-                    </div>
-
-                    <div class="space-y-3">
-                        <label class="flex items-center justify-between gap-3 cursor-pointer p-2.5 rounded-xl bg-slate-850 border border-slate-800 hover:border-slate-700 transition">
-                            <div class="flex items-center gap-2.5">
-                                <i data-lucide="volume-2" class="w-4 h-4 text-slate-400"></i>
-                                <div>
-                                    <p class="text-xs font-medium text-slate-200">Bagikan Audio Sistem / Tab</p>
-                                    <p class="text-[10px] text-slate-500">Kirim suara ke perangkat penerima</p>
-                                </div>
-                            </div>
-                            <input type="checkbox" id="opt-audio" checked class="w-4 h-4 accent-indigo-500 rounded cursor-pointer">
-                        </label>
-
-                        <div class="grid grid-cols-2 gap-2.5">
-                            <div>
-                                <label class="block text-[11px] text-slate-400 mb-1">Resolusi</label>
-                                <select id="opt-res" class="w-full bg-slate-850 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
-                                    <option value="1080" selected>1080p (Full HD)</option>
-                                    <option value="720">720p (Hemat Data)</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label class="block text-[11px] text-slate-400 mb-1">Frame Rate</label>
-                                <select id="opt-fps" class="w-full bg-slate-850 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
-                                    <option value="60">60 FPS (Mulus)</option>
-                                    <option value="30" selected>30 FPS (Stabil)</option>
-                                    <option value="15">15 FPS (Sinyal Lemah)</option>
-                                </select>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- PANEL 1B: KONEKSI VIEWER (MUNCUL DI MODE VIEWER) -->
-            <div id="sidebar-viewer" class="hidden space-y-5">
-                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg">
-                    <div class="flex items-center gap-2 mb-3">
-                        <i data-lucide="radio" class="w-4 h-4 text-violet-400"></i>
-                        <h3 class="font-semibold text-sm text-white">Gabung ke Layar Jarak Jauh</h3>
-                    </div>
-
-                    <div class="space-y-3">
-                        <div>
-                            <label class="block text-[11px] font-medium text-slate-400 mb-1">NAMA PERANGKAT ANDA</label>
-                            <input type="text" id="viewer-name-input" placeholder="Misal: HP Budi / Laptop Kantor" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-slate-200 focus:outline-none focus:border-indigo-500">
-                        </div>
-
-                        <div>
-                            <label class="block text-[11px] font-medium text-slate-400 mb-1">MASUKKAN KODE ROOM PRESENTER</label>
-                            <input type="text" id="target-room-input" placeholder="Contoh: LK-84920" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-mono font-semibold text-white uppercase focus:outline-none focus:border-indigo-500">
-                        </div>
-
-                        <button id="btn-connect-room" onclick="connectToPresenter()" class="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm shadow-lg shadow-indigo-600/25 transition active:scale-95">
-                            <i data-lucide="plug-zap" class="w-4 h-4"></i>
-                            <span>Hubungkan Sekarang</span>
-                        </button>
-                    </div>
-
-                    <!-- Indikator Status Koneksi Viewer -->
-                    <div id="viewer-connection-box" class="mt-4 p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center gap-3">
-                        <span id="viewer-status-dot" class="w-2.5 h-2.5 rounded-full bg-slate-600 shrink-0"></span>
-                        <div class="min-w-0">
-                            <p id="viewer-status-title" class="text-xs font-medium text-slate-300">Belum Terhubung</p>
-                            <p id="viewer-status-desc" class="text-[11px] text-slate-500 truncate">Masukkan kode room untuk mulai menonton.</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- PANEL 2: LIVE CHAT P2P (WebRTC DataChannel) -->
-            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg flex flex-col h-[270px]">
-                <div class="flex items-center justify-between mb-3">
-                    <div class="flex items-center gap-2">
-                        <i data-lucide="message-square" class="w-4 h-4 text-emerald-400"></i>
-                        <h3 class="font-semibold text-sm text-white">Live Chat P2P</h3>
-                    </div>
-                    <span class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-400">DataChannel</span>
-                </div>
-
-                <!-- Daftar Pesan Chat -->
-                <div id="chat-messages" class="flex-1 overflow-y-auto space-y-2 pr-1 mb-3 text-xs">
-                    <div class="text-center text-slate-500 py-6">
-                        Pesan dikirim langsung antar perangkat (P2P) tanpa disimpan di server.
-                    </div>
-                </div>
-
-                <!-- Input Chat -->
-                <form onsubmit="sendChatMessage(event)" class="flex items-center gap-2">
-                    <input type="text" id="chat-input" placeholder="Tulis pesan singkat..." class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
-                    <button type="submit" class="p-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white transition shrink-0 active:scale-95" title="Kirim Pesan">
-                        <i data-lucide="send" class="w-3.5 h-3.5"></i>
-                    </button>
-                </form>
-            </div>
-
-            <!-- PANEL 3: GALERI REKAMAN & SCREENSHOT -->
-            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg flex flex-col">
-                <div class="flex items-center justify-between mb-3">
-                    <div class="flex items-center gap-2">
-                        <i data-lucide="folder-down" class="w-4 h-4 text-amber-400"></i>
-                        <h3 class="font-semibold text-sm text-white">Hasil Rekaman & Foto</h3>
-                    </div>
-                    <span id="media-count" class="text-xs text-slate-500">0 file</span>
-                </div>
-
-                <div id="media-list" class="space-y-2 max-h-48 overflow-y-auto pr-1">
-                    <div class="py-6 text-center border border-dashed border-slate-800 rounded-xl">
-                        <p class="text-xs text-slate-500">Rekaman video (.webm) & screenshot akan muncul di sini.</p>
-                    </div>
-                </div>
-            </div>
-
+      <!-- Status Pill -->
+      <div class="flex items-center gap-2">
+        <div id="networkBadge" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900 border border-slate-800 text-xs font-semibold text-slate-300">
+          <span id="networkDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span id="networkText" class="hidden md:inline">Menghubungkan Server...</span>
+          <span id="networkTextMobile" class="md:hidden">Init...</span>
         </div>
-    </main>
-
-    <!-- Canvas Tersembunyi untuk Capture Screenshot -->
-    <canvas id="capture-canvas" class="hidden"></canvas>
-
-    <!-- Modal Pratinjau Media -->
-    <div id="preview-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-3xl w-full overflow-hidden shadow-2xl">
-            <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-800">
-                <h4 id="modal-title" class="text-sm font-semibold text-white truncate">Pratinjau Media</h4>
-                <button onclick="closeModal()" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition">
-                    <i data-lucide="x" class="w-5 h-5"></i>
-                </button>
-            </div>
-            <div id="modal-body" class="p-4 bg-black flex items-center justify-center max-h-[70vh] overflow-auto"></div>
-            <div class="px-5 py-3.5 bg-slate-900 border-t border-slate-800 flex justify-end gap-2">
-                <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs sm:text-sm font-medium text-slate-300 transition">Tutup</button>
-                <a id="modal-download-btn" href="#" download class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs sm:text-sm font-medium text-white transition">
-                    <i data-lucide="download" class="w-4 h-4"></i>
-                    <span>Unduh File</span>
-                </a>
-            </div>
-        </div>
+      </div>
     </div>
+  </header>
 
-    <script>
-        // Inisialisasi ikon Lucide
-        lucide.createIcons();
+  <!-- MAIN CONTENT -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-5">
+    <div id="mainGrid" class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
 
-        // --- KONFIGURASI PEERJS & GOOGLE STUN SERVERS ---
-        const PEER_CONFIG = {
-            debug: 1,
-            config: {
-                iceServers: [
-                    { urls: 'stun:stun.l.google.com:19302' },
-                    { urls: 'stun:stun1.l.google.com:19302' },
-                    { urls: 'stun:stun2.l.google.com:19302' },
-                    { urls: 'stun:stun3.l.google.com:19302' },
-                    { urls: 'stun:stun4.l.google.com:19302' }
-                ]
-            }
+      <!-- LEFT / STAGE COLUMN (8 cols) -->
+      <div id="stageColumn" class="lg:col-span-8 flex flex-col gap-4">
+
+        <!-- VIDEO STAGE CONTAINER -->
+        <div id="videoStageWrapper" class="relative w-full aspect-video bg-slate-950 rounded-2xl border border-slate-800/90 overflow-hidden shadow-2xl group select-none">
+
+          <!-- Video Element (playsinline + webkit-playsinline wajib untuk iOS) -->
+          <video id="screenVideo" autoplay playsinline webkit-playsinline muted class="w-full h-full object-contain bg-black"></video>
+
+          <!-- Overlay: Placeholder Saat Belum Ada Stream -->
+          <div id="emptyStageOverlay" class="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-gradient-to-b from-slate-900/70 to-slate-950/95">
+            <div class="w-16 h-16 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center mb-4 shadow-inner">
+              <svg class="w-8 h-8 text-cyan-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+              </svg>
+            </div>
+            <h2 id="emptyTitle" class="text-lg sm:text-xl font-bold text-white mb-1.5">Siap Membagikan Layar Anda</h2>
+            <p id="emptyDesc" class="text-xs sm:text-sm text-slate-400 max-w-md mb-5">Pilih monitor penuh, jendela aplikasi tertentu (window), atau tab browser untuk dikirim secara real-time ke perangkat jarak jauh.</p>
+            <button id="heroStartBtn" onclick="startScreenShare()" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 hover:from-cyan-300 hover:to-blue-400 text-slate-950 font-extrabold text-sm shadow-lg shadow-cyan-500/25 transition-all active:scale-95">
+              Pilih Layar / Window & Mulai Siaran
+            </button>
+          </div>
+
+          <!-- Overlay: Tombol Manual Play jika Safari iOS menahan Autoplay -->
+          <div id="iosTapToPlayOverlay" class="hidden absolute inset-0 z-30 bg-slate-950/85 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
+            <button onclick="forcePlayVideo()" class="px-6 py-3.5 rounded-2xl bg-cyan-400 text-slate-950 font-extrabold text-base shadow-xl shadow-cyan-500/30 flex items-center gap-2.5 active:scale-95">
+              <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+              Ketuk untuk Memutar Siaran
+            </button>
+            <p class="text-xs text-slate-400 mt-3">Browser iPhone/iPad memerlukan ketukan layar untuk memulai video.</p>
+          </div>
+
+          <!-- TOP HUD OVERLAY -->
+          <div class="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none z-20">
+            <div class="flex items-center gap-2 flex-wrap">
+              <!-- Live Badge -->
+              <div id="liveIndicator" class="hidden items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-600/90 backdrop-blur text-white text-[11px] font-extrabold tracking-wide shadow">
+                <span class="w-2 h-2 rounded-full bg-white animate-ping"></span>
+                LIVE
+              </div>
+
+              <!-- Recording Badge -->
+              <div id="recIndicator" class="hidden items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950/85 border border-rose-500/50 backdrop-blur text-rose-400 text-[11px] font-bold">
+                <span class="w-2 h-2 rounded-full bg-rose-500 rec-dot"></span>
+                REC <span id="recTimer">00:00</span>
+              </div>
+
+              <!-- Stream Info Pill -->
+              <div id="streamStatsBadge" class="hidden px-2.5 py-1 rounded-lg bg-slate-950/75 border border-slate-800/80 backdrop-blur text-[11px] font-semibold text-slate-300">
+                1920x1080 &bull; 60 FPS
+              </div>
+            </div>
+
+            <!-- Keluar Theater Mode Button (Muncul saat Theater Mode aktif) -->
+            <button id="exitTheaterTopBtn" onclick="toggleTheaterMode(false)" class="hidden pointer-events-auto px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-white text-xs font-bold shadow-lg items-center gap-1.5">
+              <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+              Keluar Layar Penuh
+            </button>
+          </div>
+
+          <!-- Remote Laser Pointer Dot -->
+          <div id="remoteLaserDot" class="laser-dot hidden"></div>
+
+          <!-- Container Reaksi Emoji -->
+          <div id="emojiLayer" class="absolute inset-0 pointer-events-none overflow-hidden z-30"></div>
+
+          <!-- BOTTOM HUD CONTROLS (Selalu responsif & mudah disentuh di iOS) -->
+          <div class="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2 z-20">
+            <!-- Kiri: Audio & Reaksi -->
+            <div class="flex items-center gap-1.5 bg-slate-950/80 backdrop-blur-md border border-slate-800/80 p-1.5 rounded-xl">
+              <button id="muteToggleBtn" onclick="toggleMuteAudio()" title="Suara" class="p-2 rounded-lg hover:bg-slate-800 text-slate-200 transition">
+                <svg id="iconMuted" class="w-4 h-4 text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+                </svg>
+                <svg id="iconUnmuted" class="w-4 h-4 text-cyan-400 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                </svg>
+              </button>
+
+              <div class="h-4 w-[1px] bg-slate-800"></div>
+
+              <!-- Quick Emoji Reactions -->
+              <button onclick="sendReaction('🔥')" class="px-2 py-1 rounded-lg hover:bg-slate-800 text-sm active:scale-125 transition">🔥</button>
+              <button onclick="sendReaction('👏')" class="px-2 py-1 rounded-lg hover:bg-slate-800 text-sm active:scale-125 transition">👏</button>
+              <button onclick="sendReaction('👍')" class="px-2 py-1 rounded-lg hover:bg-slate-800 text-sm active:scale-125 transition">👍</button>
+            </div>
+
+            <!-- Kanan: Screenshot, Theater (Full-Viewport), Native Fullscreen -->
+            <div class="flex items-center gap-1.5 bg-slate-950/80 backdrop-blur-md border border-slate-800/80 p-1.5 rounded-xl">
+              <!-- Screenshot -->
+              <button onclick="takeScreenshot()" title="Ambil Screenshot" class="p-2 rounded-lg hover:bg-slate-800 text-slate-200 transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                  <circle cx="12" cy="13" r="3" />
+                </svg>
+              </button>
+
+              <!-- Mode Theater (Full Viewport 100dvh - Sangat ideal untuk iPhone/iPad) -->
+              <button id="theaterBtn" onclick="toggleTheaterMode()" title="Layar Penuh Halaman (Theater Mode)" class="px-2.5 py-1.5 rounded-lg hover:bg-slate-800 text-slate-200 text-xs font-bold flex items-center gap-1.5 transition">
+                <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <rect x="2" y="4" width="20" height="16" rx="2" />
+                  <path d="M6 8h12v8H6z" />
+                </svg>
+                <span class="hidden sm:inline">Theater</span>
+              </button>
+
+              <!-- Native Fullscreen (Mendukung Safari iOS webkitEnterFullscreen + Desktop Fullscreen) -->
+              <button id="fullscreenBtn" onclick="toggleSmartFullscreen()" title="Fullscreen Penuh" class="px-2.5 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 text-xs font-bold flex items-center gap-1.5 transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+                </svg>
+                <span>Fullscreen</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- BOTTOM ACTION BAR -->
+        <div id="bottomToolbar" class="bg-slate-900/70 border border-slate-800/80 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <!-- Presenter Controls -->
+          <div id="presenterActionGroup" class="flex flex-wrap items-center gap-2.5">
+            <button id="btnStartShare" onclick="startScreenShare()" class="px-4 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold text-xs sm:text-sm flex items-center gap-2 shadow-lg shadow-cyan-500/20 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+              </svg>
+              Mulai Share / Ganti Window
+            </button>
+
+            <button id="btnStopShare" onclick="stopScreenShare()" disabled class="px-4 py-2.5 rounded-xl bg-rose-600/20 text-rose-300 border border-rose-500/30 disabled:opacity-40 hover:bg-rose-600 hover:text-white font-bold text-xs sm:text-sm transition">
+              Hentikan
+            </button>
+          </div>
+
+          <!-- Tools: Record & Laser -->
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btnRecord" onclick="toggleRecording()" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs sm:text-sm flex items-center gap-2 transition">
+              <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+              <span id="btnRecordLabel">Rekam Layar</span>
+            </button>
+
+            <button id="btnLaser" onclick="toggleLaserMode()" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs sm:text-sm flex items-center gap-2 transition">
+              <span class="w-2.5 h-2.5 rounded-full bg-pink-500"></span>
+              <span>Laser: <strong id="laserStateText">OFF</strong></span>
+            </button>
+          </div>
+        </div>
+
+        <!-- RECORDING DOWNLOAD BANNER -->
+        <div id="recordingResultCard" class="hidden bg-emerald-950/40 border border-emerald-500/40 rounded-2xl p-4 flex items-center justify-between gap-4">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold">REC</div>
+            <div>
+              <h4 class="text-sm font-bold text-white">Rekaman Layar Selesai</h4>
+              <p id="recordingMetaText" class="text-xs text-emerald-300/80">Siap diunduh dalam format WebM.</p>
+            </div>
+          </div>
+          <a id="downloadRecLink" download="layarkita-record.webm" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs sm:text-sm shadow">
+            Unduh Video
+          </a>
+        </div>
+      </div>
+
+      <!-- RIGHT SIDEBAR (4 cols) -->
+      <aside id="sidebarPanel" class="lg:col-span-4 flex flex-col gap-4">
+
+        <!-- CARD 1: KONEKSI JARAK JAUH -->
+        <div class="bg-slate-900/75 border border-slate-800/90 rounded-2xl p-4 sm:p-5 shadow-xl">
+          <!-- PRESENTER CONNECTION VIEW -->
+          <div id="presenterRoomBox">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-bold text-sm text-white flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+                Kode Room Presenter
+              </h3>
+              <span id="viewerCountBadge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-cyan-300 border border-slate-700">
+                0 Penonton
+              </span>
+            </div>
+
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-2 mb-3">
+              <div>
+                <p class="text-[10px] uppercase tracking-wider text-slate-500 font-bold">ID Room Anda</p>
+                <p id="myRoomIdDisplay" class="text-lg sm:text-xl font-extrabold tracking-widest text-cyan-400">------</p>
+              </div>
+              <button onclick="copyRoomCode()" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white transition">
+                Salin Kode
+              </button>
+            </div>
+
+            <button onclick="copyInviteLink()" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-cyan-500/20 to-blue-500/20 hover:from-cyan-500/30 hover:to-blue-500/30 border border-cyan-500/40 text-cyan-300 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+              </svg>
+              Salin Link Langsung untuk HP / iPad
+            </button>
+
+            <!-- Kualitas Stream -->
+            <div class="mt-4 pt-4 border-t border-slate-800/80 grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-400 mb-1">Resolusi & FPS</label>
+                <select id="qualitySelect" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-200 focus:outline-none focus:border-cyan-500">
+                  <option value="1080p60">1080p &bull; 60 FPS</option>
+                  <option value="1080p30" selected>1080p &bull; 30 FPS</option>
+                  <option value="720p30">720p &bull; Hemat Kuota</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-400 mb-1">Audio Sistem/Tab</label>
+                <select id="audioSelect" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-200 focus:outline-none focus:border-cyan-500">
+                  <option value="true" selected>Sertakan Audio</option>
+                  <option value="false">Tanpa Audio</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- VIEWER CONNECTION VIEW -->
+          <div id="viewerRoomBox" class="hidden">
+            <h3 class="font-bold text-sm text-white mb-2 flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+              Hubungkan ke Layar Presenter
+            </h3>
+            <p class="text-xs text-slate-400 mb-3">Masukkan Kode Room dari perangkat pengirim untuk menonton layar secara jarak jauh.</p>
+
+            <div class="flex gap-2">
+              <input id="joinRoomInput" type="text" placeholder="Contoh: LK-12345" class="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm font-bold uppercase tracking-wider text-white placeholder:text-slate-600 focus:outline-none focus:border-cyan-500" />
+              <button id="joinRoomBtn" onclick="connectToPresenter()" class="px-4 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold text-xs sm:text-sm transition">
+                Hubungkan
+              </button>
+            </div>
+            <p id="viewerStatusMsg" class="text-xs text-slate-400 mt-2.5"></p>
+          </div>
+        </div>
+
+        <!-- CARD 2: LIVE CHAT P2P -->
+        <div class="bg-slate-900/75 border border-slate-800/90 rounded-2xl p-4 sm:p-5 shadow-xl flex flex-col h-[340px]">
+          <div class="flex items-center justify-between pb-3 border-b border-slate-800/80">
+            <h3 class="font-bold text-sm text-white">Obrolan Langsung (P2P)</h3>
+            <span class="text-[11px] text-slate-500">DataChannel</span>
+          </div>
+
+          <div id="chatMessages" class="flex-1 overflow-y-auto py-3 space-y-2.5 text-xs">
+            <div class="bg-slate-950/70 border border-slate-800/70 rounded-xl p-2.5 text-slate-400">
+              Selamat datang di <strong class="text-cyan-400">LayarKita Remote</strong>. Pesan dikirim langsung antar perangkat tanpa disimpan di server.
+            </div>
+          </div>
+
+          <form onsubmit="sendChatMessage(event)" class="pt-2 border-t border-slate-800/80 flex gap-2">
+            <input id="chatInput" type="text" placeholder="Tulis pesan..." class="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-500" />
+            <button type="submit" class="px-3.5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold text-xs transition">
+              Kirim
+            </button>
+          </form>
+        </div>
+
+      </aside>
+    </div>
+  </main>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toastBox" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[10000] pointer-events-none transition-all duration-300 opacity-0 translate-y-3">
+    <div id="toastText" class="px-4 py-2.5 rounded-xl bg-slate-900/95 border border-cyan-500/40 text-white text-xs font-bold shadow-2xl backdrop-blur-md"></div>
+  </div>
+
+  <script>
+    // ==========================================
+    // STATE & KONFIGURASI PEERJS (WEBRTC P2P)
+    // ==========================================
+    let peer = null;
+    let myPeerId = '';
+    let currentRole = 'presenter';
+    let localStream = null;
+    let activeCalls = new Map();
+    let dataConnections = new Map();
+    let viewerConnection = null;
+
+    // Recording & Laser
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let recInterval = null;
+    let recSeconds = 0;
+    let laserEnabled = false;
+    let isTheaterMode = false;
+
+    const videoEl = document.getElementById('screenVideo');
+    const stageWrapper = document.getElementById('videoStageWrapper');
+
+    // Generate ID Room Pendek
+    function generateRoomId() {
+      const num = Math.floor(10000 + Math.random() * 90000);
+      return `LK-${num}`;
+    }
+
+    // Inisialisasi PeerJS dengan Google STUN Servers
+    function initPeer(customId = null) {
+      if (peer) {
+        try { peer.destroy(); } catch (e) {}
+      }
+
+      const idToUse = customId || generateRoomId();
+      peer = new Peer(idToUse, {
+        debug: 1,
+        config: {
+          iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:stun1.l.google.com:19302' },
+            { urls: 'stun:stun2.l.google.com:19302' }
+          ]
+        }
+      });
+
+      peer.on('open', (id) => {
+        myPeerId = id;
+        document.getElementById('myRoomIdDisplay').textContent = id;
+        updateNetworkStatus('online', 'Siap Terhubung');
+
+        // Auto-join jika dibuka melalui URL ?room=...
+        const urlParams = new URLSearchParams(window.location.search);
+        const targetRoom = urlParams.get('room');
+        if (targetRoom && currentRole === 'viewer') {
+          document.getElementById('joinRoomInput').value = targetRoom.toUpperCase();
+          connectToPresenter();
+        }
+      });
+
+      // Saat Presenter menerima panggilan video dari Viewer
+      peer.on('call', (call) => {
+        if (localStream) {
+          call.answer(localStream);
+        } else {
+          // Jika presenter belum mulai share, jawab kosong dulu
+          call.answer();
+        }
+        activeCalls.set(call.peer, call);
+        updateViewerCount();
+
+        call.on('close', () => {
+          activeCalls.delete(call.peer);
+          updateViewerCount();
+        });
+      });
+
+      // Saat menerima koneksi DataChannel (Chat, Laser, Reaksi)
+      peer.on('connection', (conn) => {
+        setupDataConnection(conn);
+      });
+
+      peer.on('error', (err) => {
+        console.error('PeerJS Error:', err);
+        if (err.type === 'unavailable-id') {
+          initPeer(generateRoomId());
+        } else if (err.type === 'peer-unavailable') {
+          showToast('Kode Room tidak ditemukan atau Presenter offline.');
+          document.getElementById('viewerStatusMsg').textContent = 'Room tidak ditemukan. Pastikan Presenter sudah aktif.';
+        } else {
+          updateNetworkStatus('error', 'Gangguan Koneksi');
+        }
+      });
+    }
+
+    function updateNetworkStatus(state, label) {
+      const dot = document.getElementById('networkDot');
+      const txt = document.getElementById('networkText');
+      const txtM = document.getElementById('networkTextMobile');
+      txt.textContent = label;
+      txtM.textContent = state === 'online' ? 'Online' : 'Offline';
+
+      dot.className = 'w-2 h-2 rounded-full ' + (
+        state === 'online' ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]' :
+        state === 'error' ? 'bg-rose-500' : 'bg-amber-400'
+      );
+    }
+
+    // ==========================================
+    // ROLE SWITCHER (PRESENTER / VIEWER)
+    // ==========================================
+    function switchRole(role) {
+      currentRole = role;
+      const tabP = document.getElementById('tabPresenter');
+      const tabV = document.getElementById('tabViewer');
+
+      if (role === 'presenter') {
+        tabP.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-cyan-500 text-slate-950 shadow';
+        tabV.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-400 hover:text-white';
+        document.getElementById('presenterRoomBox').classList.remove('hidden');
+        document.getElementById('viewerRoomBox').classList.add('hidden');
+        document.getElementById('presenterActionGroup').classList.remove('hidden');
+        document.getElementById('heroStartBtn').classList.remove('hidden');
+        document.getElementById('emptyTitle').textContent = 'Siap Membagikan Layar Anda';
+        document.getElementById('emptyDesc').textContent = 'Pilih monitor penuh, jendela aplikasi tertentu (window), atau tab browser untuk dikirim secara real-time.';
+      } else {
+        tabV.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-cyan-500 text-slate-950 shadow';
+        tabP.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-400 hover:text-white';
+        document.getElementById('presenterRoomBox').classList.add('hidden');
+        document.getElementById('viewerRoomBox').classList.remove('hidden');
+        document.getElementById('presenterActionGroup').classList.add('hidden');
+        document.getElementById('heroStartBtn').classList.add('hidden');
+        document.getElementById('emptyTitle').textContent = 'Mode Penonton (Viewer)';
+        document.getElementById('emptyDesc').textContent = 'Masukkan Kode Room di panel kanan atau buka link undangan dari Presenter untuk mulai menonton.';
+      }
+    }
+
+    // ==========================================
+    // PRESENTER: SCREEN SHARE (PILIH WINDOW / SCREEN / TAB)
+    // ==========================================
+    async function startScreenShare() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+        showToast('Browser perangkat ini tidak mendukung Screen Share. Gunakan Chrome/Edge/Safari Desktop.');
+        return;
+      }
+
+      const quality = document.getElementById('qualitySelect').value;
+      const includeAudio = document.getElementById('audioSelect').value === 'true';
+
+      let videoConstraints = { cursor: 'always' };
+      if (quality === '1080p60') {
+        videoConstraints = { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 60 } };
+      } else if (quality === '1080p30') {
+        videoConstraints = { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } };
+      } else {
+        videoConstraints = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
+      }
+
+      try {
+        const stream = await navigator.mediaDevices.getDisplayMedia({
+          video: videoConstraints,
+          audio: includeAudio
+        });
+
+        // Hentikan stream lama jika user mengganti window
+        if (localStream) {
+          localStream.getTracks().forEach(t => t.stop());
+        }
+
+        localStream = stream;
+        videoEl.srcObject = stream;
+        videoEl.muted = true; // Presenter mute preview lokal agar tidak feedback
+
+        document.getElementById('emptyStageOverlay').classList.add('hidden');
+        document.getElementById('liveIndicator').classList.remove('hidden');
+        document.getElementById('liveIndicator').classList.add('flex');
+        document.getElementById('btnStopShare').disabled = false;
+
+        // Tampilkan info resolusi & FPS aktual
+        const track = stream.getVideoTracks()[0];
+        const settings = track.getSettings();
+        const statsBadge = document.getElementById('streamStatsBadge');
+        statsBadge.textContent = `${settings.width || 1920}x${settings.height || 1080} • ${Math.round(settings.frameRate || 30)} FPS`;
+        statsBadge.classList.remove('hidden');
+
+        // Kirim atau perbarui stream ke semua Viewer yang sudah terhubung
+        dataConnections.forEach((conn, viewerPeerId) => {
+          const call = peer.call(viewerPeerId, localStream);
+          activeCalls.set(viewerPeerId, call);
+        });
+
+        // Deteksi jika user klik "Stop sharing" dari bar browser
+        track.onended = () => {
+          stopScreenShare();
         };
 
-        // --- STATE APLIKASI ---
-        let currentMode = 'presenter'; // 'presenter' | 'viewer'
-        let peer = null;
-        let myPeerId = '';
-        let localStream = null;
-        let activeMediaCall = null; // Untuk viewer
+        showToast('Siaran layar dimulai! Bagikan Kode Room ke perangkat tujuan.');
+      } catch (err) {
+        console.warn('Screen share dibatalkan:', err);
+      }
+    }
 
-        // Manajemen Koneksi Presenter -> Banyak Viewer
-        // Map<viewerPeerId, { name: string, dataConn: DataConnection, mediaCall: MediaConnection }>
-        const connectedViewers = new Map();
-        // Koneksi DataChannel dari Viewer -> Presenter
-        let presenterDataConn = null;
+    function stopScreenShare() {
+      if (localStream) {
+        localStream.getTracks().forEach(track => track.stop());
+        localStream = null;
+      }
+      videoEl.srcObject = null;
+      document.getElementById('emptyStageOverlay').classList.remove('hidden');
+      document.getElementById('liveIndicator').classList.add('hidden');
+      document.getElementById('liveIndicator').classList.remove('flex');
+      document.getElementById('streamStatsBadge').classList.add('hidden');
+      document.getElementById('btnStopShare').disabled = true;
 
-        // State Recording & Media
-        let mediaRecorder = null;
-        let recordedChunks = [];
-        let isRecording = false;
-        let recSeconds = 0;
-        let recTimerInterval = null;
-        let metricsInterval = null;
-        let pingInterval = null;
-        let savedMediaItems = [];
+      broadcastData({ type: 'stream-stopped' });
+      showToast('Siaran layar dihentikan.');
+    }
 
-        // State Laser Pointer
-        let laserActive = false;
-        let laserHideTimeout = null;
+    // ==========================================
+    // VIEWER: HUBUNGKAN KE PRESENTER (OPTIMAL UNTUK IOS/IPADOS)
+    // ==========================================
+    function connectToPresenter() {
+      const targetId = document.getElementById('joinRoomInput').value.trim().toUpperCase();
+      if (!targetId) {
+        showToast('Masukkan Kode Room terlebih dahulu.');
+        return;
+      }
 
-        // Referensi DOM
-        const videoEl = document.getElementById('remote-or-local-video');
-        const streamHudEl = document.getElementById('stream-hud');
-        const interactionLayer = document.getElementById('interaction-layer');
-        const captureCanvas = document.getElementById('capture-canvas');
-        const captureCtx = captureCanvas.getContext('2d');
+      document.getElementById('viewerStatusMsg').textContent = `Menghubungkan ke ${targetId}...`;
 
-        // --- INISIALISASI SAAT HALAMAN DIMUAT ---
-        window.addEventListener('DOMContentLoaded', () => {
-            // Set nama default viewer berdasarkan perangkat
-            const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-            document.getElementById('viewer-name-input').value = isMobile ? 'Perangkat Mobile' : 'Perangkat Desktop';
+      // Buka DataChannel ke Presenter
+      const conn = peer.connect(targetId, { reliable: true });
+      viewerConnection = conn;
+      setupDataConnection(conn);
 
-            // Cek apakah URL mengandung parameter ?room=KODE
-            const urlParams = new URLSearchParams(window.location.search);
-            const roomParam = urlParams.get('room');
+      conn.on('open', () => {
+        document.getElementById('viewerStatusMsg').textContent = `Terhubung ke ${targetId}. Meminta stream layar...`;
+        // Minta Presenter mengirim stream video
+        conn.send({ type: 'request-stream', peerId: myPeerId });
+      });
 
-            if (roomParam) {
-                switchMode('viewer');
-                document.getElementById('target-room-input').value = roomParam.trim().toUpperCase();
-                initPeerNode(() => {
-                    // Otomatis hubungkan setelah PeerJS siap
-                    setTimeout(() => connectToPresenter(), 400);
-                });
-            } else {
-                switchMode('presenter');
-                initPeerNode();
-            }
-
-            setupLaserEvents();
+      // Terima stream video dari Presenter
+      peer.on('call', (incomingCall) => {
+        incomingCall.answer();
+        incomingCall.on('stream', (remoteStream) => {
+          attachRemoteStream(remoteStream);
         });
-
-        // --- SISTEM NOTIFIKASI TOAST ---
-        function showToast(message, type = 'info') {
-            const container = document.getElementById('toast-container');
-            const toast = document.createElement('div');
-            
-            const styles = {
-                info: 'bg-slate-800/95 border-slate-700 text-slate-100',
-                success: 'bg-emerald-950/95 border-emerald-500/40 text-emerald-200',
-                error: 'bg-red-950/95 border-red-500/40 text-red-200',
-                warning: 'bg-amber-950/95 border-amber-500/40 text-amber-200'
-            };
-
-            const icons = {
-                info: 'info',
-                success: 'check-circle-2',
-                error: 'alert-circle',
-                warning: 'alert-triangle'
-            };
-
-            toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl border shadow-2xl backdrop-blur-md text-xs sm:text-sm transition-all duration-300 ${styles[type]}`;
-            toast.innerHTML = `
-                <i data-lucide="${icons[type]}" class="w-4 h-4 shrink-0"></i>
-                <span class="flex-1">${message}</span>
-            `;
-
-            container.appendChild(toast);
-            lucide.createIcons({ root: toast });
-
-            setTimeout(() => {
-                toast.classList.add('opacity-0', '-translate-y-2');
-                setTimeout(() => toast.remove(), 300);
-            }, 3800);
-        }
-
-        // --- INISIALISASI PEERJS NODE ---
-        function generateShortRoomCode() {
-            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-            let code = 'LK-';
-            for (let i = 0; i < 6; i++) {
-                code += chars.charAt(Math.floor(Math.random() * chars.length));
-            }
-            return code;
-        }
-
-        function initPeerNode(onReadyCallback) {
-            if (peer && !peer.destroyed) {
-                peer.destroy();
-            }
-
-            const customId = generateShortRoomCode();
-            updateSignalingStatus('connecting', 'Menghubungkan Signaling...');
-
-            peer = new Peer(customId, PEER_CONFIG);
-
-            peer.on('open', (id) => {
-                myPeerId = id;
-                updateSignalingStatus('online', 'Terhubung ke Cloud P2P');
-
-                // Isi kode room & link URL pada UI Presenter
-                document.getElementById('my-room-id').value = id;
-                const shareUrl = `${window.location.origin}${window.location.pathname}?room=${id}`;
-                document.getElementById('my-share-url').value = shareUrl;
-
-                if (typeof onReadyCallback === 'function') {
-                    onReadyCallback(id);
-                }
-            });
-
-            // PRESENTER: Menerima koneksi DataChannel dari Viewer jarak jauh
-            peer.on('connection', (conn) => {
-                handleIncomingViewerConnection(conn);
-            });
-
-            // VIEWER: Menerima panggilan aliran video WebRTC dari Presenter
-            peer.on('call', (call) => {
-                if (currentMode !== 'viewer') return;
-                activeMediaCall = call;
-                call.answer(); // Jawab stream satu arah dari presenter
-
-                call.on('stream', (remoteStream) => {
-                    attachStreamToPlayer(remoteStream, true);
-                    updateViewerStatus('connected', 'Terhubung (Live P2P)', 'Menerima siaran layar jarak jauh.');
-                    showToast('Berhasil terhubung ke layar presenter!', 'success');
-                });
-
-                call.on('close', () => {
-                    handleStreamEndedByRemote();
-                });
-
-                call.on('error', (err) => {
-                    console.error('MediaCall error:', err);
-                    showToast('Terjadi gangguan pada aliran video.', 'error');
-                });
-            });
-
-            peer.on('disconnected', () => {
-                updateSignalingStatus('warning', 'Koneksi Terputus, Mencoba Ulang...');
-                peer.reconnect();
-            });
-
-            peer.on('error', (err) => {
-                console.error('PeerJS Error:', err);
-                if (err.type === 'peer-unavailable') {
-                    updateViewerStatus('error', 'Room Tidak Ditemukan', 'Pastikan Kode Room benar dan Presenter sedang online.');
-                    document.getElementById('viewer-connecting-spinner').classList.add('hidden');
-                    showToast('Kode Room tidak ditemukan atau Presenter sedang offline.', 'error');
-                } else if (err.type === 'unavailable-id') {
-                    // Jika kebetulan ID tabrakan, buat ulang
-                    initPeerNode(onReadyCallback);
-                } else {
-                    updateSignalingStatus('error', 'Gangguan Jaringan P2P');
-                    showToast('Error koneksi P2P: ' + err.type, 'error');
-                }
-            });
-        }
-
-        function updateSignalingStatus(state, text) {
-            const dot = document.getElementById('signaling-dot');
-            const label = document.getElementById('signaling-text');
-            label.textContent = text;
-
-            if (state === 'online') {
-                dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
-            } else if (state === 'connecting' || state === 'warning') {
-                dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
-            } else {
-                dot.className = 'w-2 h-2 rounded-full bg-red-500';
-            }
-        }
-
-        // --- PERPINDAHAN MODE: PRESENTER VS VIEWER ---
-        function switchMode(mode) {
-            if (currentMode === mode) return;
-
-            // Bersihkan sesi aktif sebelum pindah mode
-            if (currentMode === 'presenter' && localStream) {
-                stopPresenterShare();
-            }
-            if (currentMode === 'viewer' && presenterDataConn) {
-                disconnectFromPresenter();
-            }
-
-            currentMode = mode;
-
-            const btnPres = document.getElementById('tab-btn-presenter');
-            const btnView = document.getElementById('tab-btn-viewer');
-
-            if (mode === 'presenter') {
-                btnPres.className = 'flex items-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition bg-indigo-600 text-white shadow';
-                btnView.className = 'flex items-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition text-slate-400 hover:text-white';
-
-                document.getElementById('sidebar-presenter').classList.remove('hidden');
-                document.getElementById('sidebar-viewer').classList.add('hidden');
-
-                document.getElementById('controls-presenter').classList.remove('hidden');
-                document.getElementById('controls-viewer').classList.add('hidden');
-                document.getElementById('controls-viewer').classList.remove('flex');
-
-                document.getElementById('empty-presenter').classList.remove('hidden');
-                document.getElementById('empty-viewer').classList.add('hidden');
-            } else {
-                btnView.className = 'flex items-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition bg-indigo-600 text-white shadow';
-                btnPres.className = 'flex items-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition text-slate-400 hover:text-white';
-
-                document.getElementById('sidebar-presenter').classList.add('hidden');
-                document.getElementById('sidebar-viewer').classList.remove('hidden');
-
-                document.getElementById('controls-presenter').classList.add('hidden');
-                document.getElementById('controls-viewer').classList.remove('hidden');
-                document.getElementById('controls-viewer').classList.add('flex');
-
-                document.getElementById('empty-presenter').classList.add('hidden');
-                document.getElementById('empty-viewer').classList.remove('hidden');
-                document.getElementById('empty-viewer').classList.add('flex');
-            }
-        }
-
-        // =========================================================================
-        // 1. LOGIKA MODE PRESENTER (BAGIKAN LAYAR & TERIMA VIEWER)
-        // =========================================================================
-        async function startPresenterShare() {
-            if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
-                showToast('Browser Anda tidak mendukung fitur Screen Sharing.', 'error');
-                return;
-            }
-
-            const includeAudio = document.getElementById('opt-audio').checked;
-            const resHeight = parseInt(document.getElementById('opt-res').value, 10);
-            const fps = parseInt(document.getElementById('opt-fps').value, 10);
-            const resWidth = resHeight === 1080 ? 1920 : 1280;
-
-            try {
-                localStream = await navigator.mediaDevices.getDisplayMedia({
-                    video: {
-                        width: { ideal: resWidth },
-                        height: { ideal: resHeight },
-                        frameRate: { ideal: fps }
-                    },
-                    audio: includeAudio
-                });
-
-                // Pasang stream ke preview lokal (di-mute agar tidak feedback audio)
-                videoEl.muted = true;
-                attachStreamToPlayer(localStream, false);
-
-                // Update tombol presenter
-                document.getElementById('btn-start-share').classList.add('hidden');
-                document.getElementById('btn-stop-share').classList.remove('hidden');
-                document.getElementById('btn-stop-share').classList.add('flex');
-
-                // Jika sudah ada viewer yang menunggu di room, langsung kirimkan stream ke mereka!
-                connectedViewers.forEach((viewerInfo, viewerId) => {
-                    callViewerWithStream(viewerId);
-                });
-
-                // Deteksi jika tombol "Stop Sharing" bawaan browser diklik
-                localStream.getVideoTracks()[0].onended = () => {
-                    stopPresenterShare();
-                };
-
-                showToast('Layar sedang dibagikan! Kirim Kode Room ke perangkat penerima.', 'success');
-            } catch (err) {
-                if (err.name !== 'NotAllowedError') {
-                    console.error(err);
-                    showToast('Gagal mengakses layar: ' + err.message, 'error');
-                }
-            }
-        }
-
-        function stopPresenterShare() {
-            if (isRecording) stopRecording();
-
-            if (localStream) {
-                localStream.getTracks().forEach(t => t.stop());
-                localStream = null;
-            }
-
-            // Tutup panggilan media ke semua viewer, tapi biarkan DataChannel tetap terhubung jika ingin chat
-            connectedViewers.forEach((viewer) => {
-                if (viewer.mediaCall) {
-                    viewer.mediaCall.close();
-                    viewer.mediaCall = null;
-                }
-                if (viewer.dataConn && viewer.dataConn.open) {
-                    viewer.dataConn.send({ type: 'STREAM_PAUSED' });
-                }
-            });
-
-            resetPlayerUI();
-            document.getElementById('btn-start-share').classList.remove('hidden');
-            document.getElementById('btn-stop-share').classList.add('hidden');
-            document.getElementById('btn-stop-share').classList.remove('flex');
-
-            showToast('Berbagi layar dihentikan.', 'info');
-        }
-
-        function handleIncomingViewerConnection(conn) {
-            const viewerId = conn.peer;
-
-            conn.on('open', () => {
-                const viewerName = conn.metadata?.name || `Viewer (${viewerId.slice(-4)})`;
-                connectedViewers.set(viewerId, {
-                    name: viewerName,
-                    dataConn: conn,
-                    mediaCall: null
-                });
-
-                renderConnectedViewers();
-                showToast(`${viewerName} bergabung ke room!`, 'success');
-                appendChatSystem(`${viewerName} bergabung ke sesi.`);
-
-                // Jika Presenter sudah menyalakan Share Screen, langsung panggil & kirim video ke Viewer ini
-                if (localStream) {
-                    callViewerWithStream(viewerId);
-                } else {
-                    conn.send({ type: 'WAITING_FOR_STREAM' });
-                }
-            });
-
-            conn.on('data', (data) => {
-                handleP2PDataMessage(data, conn);
-            });
-
-            conn.on('close', () => {
-                const info = connectedViewers.get(viewerId);
-                if (info) {
-                    appendChatSystem(`${info.name} meninggalkan sesi.`);
-                    connectedViewers.delete(viewerId);
-                    renderConnectedViewers();
-                }
-            });
-        }
-
-        function callViewerWithStream(viewerId) {
-            if (!localStream || !peer) return;
-            const viewer = connectedViewers.get(viewerId);
-            if (!viewer) return;
-
-            const call = peer.call(viewerId, localStream);
-            viewer.mediaCall = call;
-        }
-
-        function renderConnectedViewers() {
-            const listEl = document.getElementById('connected-viewers-list');
-            const badgeEl = document.getElementById('viewer-count-badge');
-            badgeEl.textContent = `${connectedViewers.size} Penonton`;
-
-            if (connectedViewers.size === 0) {
-                listEl.innerHTML = `<p class="text-xs text-slate-500 italic">Belum ada perangkat jarak jauh yang bergabung.</p>`;
-                return;
-            }
-
-            listEl.innerHTML = Array.from(connectedViewers.entries()).map(([id, info]) => `
-                <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs">
-                    <div class="flex items-center gap-2 min-w-0">
-                        <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
-                        <span class="font-medium text-slate-200 truncate">${escapeHtml(info.name)}</span>
-                    </div>
-                    <span class="text-[10px] font-mono text-slate-500">${id}</span>
-                </div>
-            `).join('');
-        }
-
-        // =========================================================================
-        // 2. LOGIKA MODE VIEWER (TONTON LAYAR JARAK JAUH)
-        // =========================================================================
-        function connectToPresenter() {
-            const targetId = document.getElementById('target-room-input').value.trim().toUpperCase();
-            const myName = document.getElementById('viewer-name-input').value.trim() || 'Penonton Jarak Jauh';
-
-            if (!targetId) {
-                showToast('Masukkan Kode Room dari perangkat Presenter terlebih dahulu.', 'warning');
-                return;
-            }
-
-            if (targetId === myPeerId) {
-                showToast('Anda tidak bisa terhubung ke Kode Room perangkat Anda sendiri.', 'warning');
-                return;
-            }
-
-            if (!peer || peer.disconnected) {
-                showToast('Menunggu koneksi jaringan siap...', 'info');
-                return;
-            }
-
-            // Tutup koneksi sebelumnya jika ada
-            if (presenterDataConn) {
-                presenterDataConn.close();
-            }
-
-            updateViewerStatus('connecting', 'Menghubungkan...', `Mencari perangkat ${targetId}...`);
-            document.getElementById('viewer-connecting-spinner').classList.remove('hidden');
-            document.getElementById('viewer-connecting-spinner').classList.add('flex');
-
-            // Buat koneksi DataChannel ke Presenter (Presenter akan otomatis membalas dengan panggilan video)
-            const conn = peer.connect(targetId, {
-                metadata: { name: myName },
-                reliable: true
-            });
-
-            presenterDataConn = conn;
-
-            conn.on('open', () => {
-                document.getElementById('btn-viewer-disconnect').disabled = false;
-                updateViewerStatus('connected', 'Terhubung ke Room', 'Menunggu presenter memulai berbagi layar...');
-                appendChatSystem(`Terhubung ke Room ${targetId}.`);
-                startPingMonitor();
-            });
-
-            conn.on('data', (data) => {
-                handleP2PDataMessage(data, conn);
-            });
-
-            conn.on('close', () => {
-                disconnectFromPresenter(true);
-                showToast('Koneksi dengan Presenter terputus.', 'info');
-            });
-
-            conn.on('error', (err) => {
-                console.error('DataConn error:', err);
-                updateViewerStatus('error', 'Gagal Terhubung', 'Periksa koneksi internet Anda.');
-                document.getElementById('viewer-connecting-spinner').classList.add('hidden');
-            });
-        }
-
-        function disconnectFromPresenter(isRemoteClosed = false) {
-            if (isRecording) stopRecording();
-
-            if (activeMediaCall) {
-                activeMediaCall.close();
-                activeMediaCall = null;
-            }
-
-            if (presenterDataConn) {
-                if (!isRemoteClosed) presenterDataConn.close();
-                presenterDataConn = null;
-            }
-
-            clearInterval(pingInterval);
-            resetPlayerUI();
-
-            document.getElementById('btn-viewer-disconnect').disabled = true;
-            document.getElementById('btn-viewer-unmute').disabled = true;
-            document.getElementById('viewer-connecting-spinner').classList.add('hidden');
-            updateViewerStatus('idle', 'Terputus', 'Masukkan kode room untuk terhubung kembali.');
-        }
-
-        function handleStreamEndedByRemote() {
-            resetPlayerUI();
-            updateViewerStatus('connected', 'Siaran Dijeda', 'Presenter menghentikan berbagi layar sementara.');
-            showToast('Presenter menghentikan berbagi layar.', 'info');
-        }
-
-        function updateViewerStatus(state, title, desc) {
-            const dot = document.getElementById('viewer-status-dot');
-            document.getElementById('viewer-status-title').textContent = title;
-            document.getElementById('viewer-status-desc').textContent = desc;
-
-            if (state === 'connected') {
-                dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0';
-            } else if (state === 'connecting') {
-                dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping shrink-0';
-            } else if (state === 'error') {
-                dot.className = 'w-2.5 h-2.5 rounded-full bg-red-500 shrink-0';
-            } else {
-                dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-600 shrink-0';
-            }
-        }
-
-        function toggleViewerAudio() {
-            videoEl.muted = !videoEl.muted;
-            const icon = document.getElementById('viewer-audio-icon');
-            const text = document.getElementById('viewer-audio-text');
-
-            if (videoEl.muted) {
-                icon.setAttribute('data-lucide', 'volume-x');
-                icon.className = 'w-4 h-4 text-red-400';
-                text.textContent = 'Suara Mati';
-            } else {
-                icon.setAttribute('data-lucide', 'volume-2');
-                icon.className = 'w-4 h-4 text-emerald-400';
-                text.textContent = 'Suara Aktif';
-            }
-            lucide.createIcons();
-        }
-
-        // =========================================================================
-        // 3. PEMUTAR VIDEO, HUD METRIK & LATENSI PING
-        // =========================================================================
-        function attachStreamToPlayer(stream, isRemoteViewer) {
-            videoEl.srcObject = stream;
-            if (isRemoteViewer) {
-                videoEl.muted = false; // Viewer mendengar suara presenter
-                document.getElementById('btn-viewer-unmute').disabled = false;
-                document.getElementById('hud-live-label').textContent = 'MENONTON LIVE';
-                document.getElementById('hud-ping-wrapper').classList.remove('hidden');
-                document.getElementById('hud-ping-wrapper').classList.add('flex');
-            } else {
-                document.getElementById('hud-live-label').textContent = 'BERBAGI LAYAR';
-                document.getElementById('hud-ping-wrapper').classList.add('hidden');
-            }
-
-            videoEl.play().catch(() => {
-                // Fallback jika browser memblokir autoplay dengan suara
-                videoEl.muted = true;
-                videoEl.play();
-                if (isRemoteViewer) {
-                    toggleViewerAudio();
-                    showToast('Klik tombol suara jika audio belum terdengar.', 'info');
-                }
-            });
-
-            document.getElementById('empty-presenter').classList.add('hidden');
-            document.getElementById('empty-viewer').classList.add('hidden');
-            document.getElementById('viewer-connecting-spinner').classList.add('hidden');
-
-            videoEl.classList.remove('hidden');
-            streamHudEl.classList.remove('hidden');
-            interactionLayer.classList.remove('hidden');
-            document.getElementById('quick-reactions-bar').classList.remove('hidden');
-            document.getElementById('quick-reactions-bar').classList.add('flex');
-
-            // Aktifkan tombol media
-            document.getElementById('btn-record').disabled = false;
-            document.getElementById('btn-screenshot').disabled = false;
-            document.getElementById('btn-pip').disabled = false;
-            document.getElementById('btn-fullscreen').disabled = false;
-
-            // Monitor resolusi & FPS video
-            clearInterval(metricsInterval);
-            metricsInterval = setInterval(() => {
-                if (videoEl.videoWidth > 0) {
-                    document.getElementById('hud-res').textContent = `${videoEl.videoWidth}x${videoEl.videoHeight}`;
-                }
-                const vTrack = stream.getVideoTracks()[0];
-                if (vTrack && vTrack.getSettings().frameRate) {
-                    document.getElementById('hud-fps').textContent = `${Math.round(vTrack.getSettings().frameRate)} FPS`;
-                } else {
-                    document.getElementById('hud-fps').textContent = `30 FPS`;
-                }
-            }, 1000);
-        }
-
-        function resetPlayerUI() {
-            videoEl.srcObject = null;
-            videoEl.classList.add('hidden');
-            streamHudEl.classList.add('hidden');
-            interactionLayer.classList.add('hidden');
-            document.getElementById('quick-reactions-bar').classList.add('hidden');
-            document.getElementById('quick-reactions-bar').classList.remove('flex');
-
-            if (currentMode === 'presenter') {
-                document.getElementById('empty-presenter').classList.remove('hidden');
-            } else {
-                document.getElementById('empty-viewer').classList.remove('hidden');
-                document.getElementById('empty-viewer').classList.add('flex');
-            }
-
-            document.getElementById('btn-record').disabled = true;
-            document.getElementById('btn-screenshot').disabled = true;
-            document.getElementById('btn-pip').disabled = true;
-            document.getElementById('btn-fullscreen').disabled = true;
-
-            clearInterval(metricsInterval);
-        }
-
-        // Pengukur Latensi / Ping P2P Real-time untuk Viewer
-        function startPingMonitor() {
-            clearInterval(pingInterval);
-            pingInterval = setInterval(() => {
-                if (presenterDataConn && presenterDataConn.open) {
-                    presenterDataConn.send({ type: 'PING', ts: Date.now() });
-                }
-            }, 2500);
-        }
-
-        // =========================================================================
-        // 4. DATA CHANNEL: CHAT P2P, REAKSI EMOJI & LASER POINTER JARAK JAUH
-        // =========================================================================
-        function broadcastDataToAll(payload) {
-            if (currentMode === 'presenter') {
-                connectedViewers.forEach((v) => {
-                    if (v.dataConn && v.dataConn.open) v.dataConn.send(payload);
-                });
-            } else if (presenterDataConn && presenterDataConn.open) {
-                presenterDataConn.send(payload);
-            }
-        }
-
-        function handleP2PDataMessage(data, senderConn) {
-            if (!data || !data.type) return;
-
-            if (data.type === 'PING') {
-                senderConn.send({ type: 'PONG', ts: data.ts });
-            } else if (data.type === 'PONG') {
-                const rtt = Math.max(1, Date.now() - data.ts);
-                const pingEl = document.getElementById('hud-ping');
-                const pingDot = document.getElementById('hud-ping-dot');
-                pingEl.textContent = `${rtt} ms`;
-                pingDot.className = rtt < 120 
-                    ? 'w-2 h-2 rounded-full bg-emerald-400' 
-                    : rtt < 280 
-                        ? 'w-2 h-2 rounded-full bg-amber-400' 
-                        : 'w-2 h-2 rounded-full bg-red-500';
-            } else if (data.type === 'CHAT') {
-                appendChatBubble(data.sender, data.text, false);
-                // Jika presenter menerima chat dari 1 viewer, teruskan ke viewer lain
-                if (currentMode === 'presenter') {
-                    connectedViewers.forEach((v, id) => {
-                        if (id !== senderConn.peer && v.dataConn && v.dataConn.open) {
-                            v.dataConn.send(data);
-                        }
-                    });
-                }
-            } else if (data.type === 'REACTION') {
-                spawnFloatingReaction(data.emoji);
-                if (currentMode === 'presenter') {
-                    connectedViewers.forEach((v, id) => {
-                        if (id !== senderConn.peer && v.dataConn && v.dataConn.open) {
-                            v.dataConn.send(data);
-                        }
-                    });
-                }
-            } else if (data.type === 'LASER') {
-                showRemoteLaser(data.x, data.y, data.sender);
-                if (currentMode === 'presenter') {
-                    connectedViewers.forEach((v, id) => {
-                        if (id !== senderConn.peer && v.dataConn && v.dataConn.open) {
-                            v.dataConn.send(data);
-                        }
-                    });
-                }
-            } else if (data.type === 'STREAM_PAUSED' && currentMode === 'viewer') {
-                handleStreamEndedByRemote();
-            } else if (data.type === 'WAITING_FOR_STREAM' && currentMode === 'viewer') {
-                updateViewerStatus('connected', 'Menunggu Presenter', 'Presenter belum memulai share screen.');
-            }
-        }
-
-        // Chat P2P
-        function sendChatMessage(e) {
-            e.preventDefault();
-            const input = document.getElementById('chat-input');
-            const text = input.value.trim();
-            if (!text) return;
-
-            const senderName = currentMode === 'presenter' 
-                ? 'Presenter' 
-                : (document.getElementById('viewer-name-input').value.trim() || 'Viewer');
-
-            const payload = { type: 'CHAT', sender: senderName, text: text };
-            broadcastDataToAll(payload);
-            appendChatBubble('Anda', text, true);
-            input.value = '';
-        }
-
-        function appendChatBubble(sender, text, isSelf) {
-            const box = document.getElementById('chat-messages');
-            // Hapus placeholder awal jika masih ada
-            if (box.children.length === 1 && box.children[0].classList.contains('text-center')) {
-                box.innerHTML = '';
-            }
-
-            const div = document.createElement('div');
-            div.className = `flex flex-col ${isSelf ? 'items-end' : 'items-start'}`;
-            div.innerHTML = `
-                <span class="text-[10px] text-slate-500 mb-0.5 px-1">${escapeHtml(sender)}</span>
-                <div class="px-3 py-1.5 rounded-xl max-w-[85%] break-words ${isSelf ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-200 border border-slate-700'}">
-                    ${escapeHtml(text)}
-                </div>
-            `;
-            box.appendChild(div);
-            box.scrollTop = box.scrollHeight;
-        }
-
-        function appendChatSystem(msg) {
-            const box = document.getElementById('chat-messages');
-            if (box.children.length === 1 && box.children[0].classList.contains('text-center')) {
-                box.innerHTML = '';
-            }
-            const div = document.createElement('div');
-            div.className = 'text-center text-[11px] text-slate-500 py-1';
-            div.textContent = msg;
-            box.appendChild(div);
-            box.scrollTop = box.scrollHeight;
-        }
-
-        // Reaksi Emoji Melayang
-        function sendReaction(emoji) {
-            spawnFloatingReaction(emoji);
-            broadcastDataToAll({ type: 'REACTION', emoji: emoji });
-        }
-
-        function spawnFloatingReaction(emoji) {
-            const overlay = document.getElementById('reactions-overlay');
-            const el = document.createElement('div');
-            el.className = 'reaction-bubble text-3xl select-none drop-shadow-lg';
-            el.style.marginRight = `${Math.floor(Math.random() * 40) - 20}px`;
-            el.textContent = emoji;
-            overlay.appendChild(el);
-            setTimeout(() => el.remove(), 2600);
-        }
-
-        // Laser Pointer Interaktif Lintas Perangkat
-        function toggleLaserPointer() {
-            laserActive = !laserActive;
-            const btn = document.getElementById('btn-toggle-laser');
-            if (laserActive) {
-                btn.classList.add('bg-rose-500/20', 'text-rose-300', 'border', 'border-rose-500/40');
-                showToast('Mode Laser aktif: Gerakkan kursor/sentuh di atas video untuk menunjuk.', 'info');
-            } else {
-                btn.classList.remove('bg-rose-500/20', 'text-rose-300', 'border', 'border-rose-500/40');
-                document.getElementById('remote-laser').classList.add('hidden');
-            }
-        }
-
-        function setupLaserEvents() {
-            let lastSent = 0;
-            const handlePointerMove = (clientX, clientY) => {
-                if (!laserActive) return;
-                const now = Date.now();
-                if (now - lastSent < 40) return; // Batasi 25 update/detik
-                lastSent = now;
-
-                const rect = interactionLayer.getBoundingClientRect();
-                const xPct = Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
-                const yPct = Math.max(0, Math.min(100, ((clientY - rect.top) / rect.height) * 100));
-
-                const senderName = currentMode === 'presenter' 
-                    ? 'Presenter' 
-                    : (document.getElementById('viewer-name-input').value.trim() || 'Viewer');
-
-                showRemoteLaser(xPct, yPct, senderName);
-                broadcastDataToAll({ type: 'LASER', x: xPct, y: yPct, sender: senderName });
-            };
-
-            interactionLayer.addEventListener('mousemove', (e) => handlePointerMove(e.clientX, e.clientY));
-            interactionLayer.addEventListener('touchmove', (e) => {
-                if (e.touches.length > 0) {
-                    handlePointerMove(e.touches[0].clientX, e.touches[0].clientY);
-                }
-            }, { passive: true });
-        }
-
-        function showRemoteLaser(xPct, yPct, sender) {
-            const laserEl = document.getElementById('remote-laser');
-            const labelEl = document.getElementById('remote-laser-label');
-            laserEl.style.left = `${xPct}%`;
-            laserEl.style.top = `${yPct}%`;
-            labelEl.textContent = sender;
-            laserEl.classList.remove('hidden');
-
-            clearTimeout(laserHideTimeout);
-            laserHideTimeout = setTimeout(() => {
-                laserEl.classList.add('hidden');
-            }, 2000);
-        }
-
-        // =========================================================================
-        // 5. SCREEN RECORDING (.WEBM), SCREENSHOT (.PNG), PIP & FULLSCREEN
-        // =========================================================================
-        function toggleRecording() {
-            if (!isRecording) startRecording();
-            else stopRecording();
-        }
-
-        function startRecording() {
-            const streamToRecord = videoEl.srcObject;
-            if (!streamToRecord) return;
-
-            recordedChunks = [];
-            const mimeTypes = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
-            const mime = mimeTypes.find(t => MediaRecorder.isTypeSupported(t)) || '';
-
-            try {
-                mediaRecorder = mime ? new MediaRecorder(streamToRecord, { mimeType: mime }) : new MediaRecorder(streamToRecord);
-
-                mediaRecorder.ondataavailable = (e) => {
-                    if (e.data && e.data.size > 0) recordedChunks.push(e.data);
-                };
-
-                mediaRecorder.onstop = () => {
-                    const blob = new Blob(recordedChunks, { type: 'video/webm' });
-                    const url = URL.createObjectURL(blob);
-                    const ts = new Date().toTimeString().slice(0, 8).replace(/:/g, '-');
-                    const filename = `Rekaman-LayarKita-${ts}.webm`;
-
-                    addMediaItem({
-                        type: 'video',
-                        url,
-                        filename,
-                        meta: `${formatDuration(recSeconds)} • ${formatBytes(blob.size)}`
-                    });
-                    showToast('Rekaman video tersimpan di panel Hasil!', 'success');
-                };
-
-                mediaRecorder.start(1000);
-                isRecording = true;
-                recSeconds = 0;
-
-                document.getElementById('hud-rec-badge').classList.remove('hidden');
-                document.getElementById('hud-rec-badge').classList.add('flex');
-                document.getElementById('record-btn-text').textContent = 'Stop';
-                document.getElementById('btn-record').classList.add('border-red-500/50', 'bg-red-500/15', 'text-red-300');
-
-                recTimerInterval = setInterval(() => {
-                    recSeconds++;
-                    document.getElementById('rec-timer').textContent = formatDuration(recSeconds);
-                }, 1000);
-
-                showToast('Perekaman layar dimulai...', 'info');
-            } catch (err) {
-                showToast('Gagal merekam layar: ' + err.message, 'error');
-            }
-        }
-
-        function stopRecording() {
-            if (mediaRecorder && mediaRecorder.state !== 'inactive') {
-                mediaRecorder.stop();
-            }
-            isRecording = false;
-            clearInterval(recTimerInterval);
-
-            document.getElementById('hud-rec-badge').classList.add('hidden');
-            document.getElementById('hud-rec-badge').classList.remove('flex');
-            document.getElementById('rec-timer').textContent = '00:00';
-            document.getElementById('record-btn-text').textContent = 'Rekam';
-            document.getElementById('btn-record').classList.remove('border-red-500/50', 'bg-red-500/15', 'text-red-300');
-        }
-
-        function takeScreenshot() {
-            if (videoEl.readyState < 2) return;
-            captureCanvas.width = videoEl.videoWidth;
-            captureCanvas.height = videoEl.videoHeight;
-            captureCtx.drawImage(videoEl, 0, 0, captureCanvas.width, captureCanvas.height);
-
-            captureCanvas.toBlob((blob) => {
-                if (!blob) return;
-                const url = URL.createObjectURL(blob);
-                const ts = new Date().toTimeString().slice(0, 8).replace(/:/g, '-');
-                const filename = `Screenshot-${ts}.png`;
-
-                addMediaItem({
-                    type: 'image',
-                    url,
-                    filename,
-                    meta: `${captureCanvas.width}x${captureCanvas.height} • ${formatBytes(blob.size)}`
-                });
-
-                const stage = document.getElementById('video-stage');
-                stage.classList.add('ring-4', 'ring-white');
-                setTimeout(() => stage.classList.remove('ring-4', 'ring-white'), 150);
-
-                showToast('Screenshot berhasil disimpan!', 'success');
-            }, 'image/png');
-        }
-
-        async function togglePiP() {
-            try {
-                if (document.pictureInPictureElement) {
-                    await document.exitPictureInPicture();
-                } else if (document.pictureInPictureEnabled && !videoEl.classList.contains('hidden')) {
-                    await videoEl.requestPictureInPicture();
-                }
-            } catch (err) {
-                showToast('Picture-in-Picture tidak tersedia di browser ini.', 'warning');
-            }
-        }
-
-        function toggleFullscreen() {
-            const stage = document.getElementById('video-stage');
-            if (!document.fullscreenElement) {
-                stage.requestFullscreen().catch(() => {});
-            } else {
-                document.exitFullscreen();
-            }
-        }
-
-        // =========================================================================
-        // 6. GALERI MEDIA, MODAL PRATINJAU & UTILITAS
-        // =========================================================================
-        function addMediaItem(item) {
-            savedMediaItems.unshift(item);
-            renderMediaList();
-        }
-
-        function renderMediaList() {
-            const listEl = document.getElementById('media-list');
-            document.getElementById('media-count').textContent = `${savedMediaItems.length} file`;
-
-            listEl.innerHTML = savedMediaItems.map((item, idx) => {
-                const isVideo = item.type === 'video';
-                return `
-                    <div class="flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-slate-950 border border-slate-800 hover:border-slate-700 transition">
-                        <div class="flex items-center gap-2.5 min-w-0 cursor-pointer flex-1" onclick="openPreviewModal(${idx})">
-                            <div class="w-8 h-8 rounded-lg ${isVideo ? 'bg-red-500/15 text-red-400' : 'bg-sky-500/15 text-sky-400'} flex items-center justify-center shrink-0">
-                                <i data-lucide="${isVideo ? 'video' : 'image'}" class="w-4 h-4"></i>
-                            </div>
-                            <div class="min-w-0">
-                                <p class="text-xs font-medium text-slate-200 truncate">${item.filename}</p>
-                                <p class="text-[10px] text-slate-500">${item.meta}</p>
-                            </div>
-                        </div>
-                        <a href="${item.url}" download="${item.filename}" class="p-2 rounded-lg bg-slate-800 hover:bg-indigo-600 text-slate-300 hover:text-white transition shrink-0" title="Unduh File">
-                            <i data-lucide="download" class="w-3.5 h-3.5"></i>
-                        </a>
-                    </div>
-                `;
-            }).join('');
-
-            lucide.createIcons({ root: listEl });
-        }
-
-        function openPreviewModal(idx) {
-            const item = savedMediaItems[idx];
-            if (!item) return;
-
-            document.getElementById('modal-title').textContent = item.filename;
-            const dlBtn = document.getElementById('modal-download-btn');
-            dlBtn.href = item.url;
-            dlBtn.download = item.filename;
-
-            const body = document.getElementById('modal-body');
-            body.innerHTML = item.type === 'video'
-                ? `<video src="${item.url}" controls autoplay class="max-h-[60vh] w-auto rounded-lg"></video>`
-                : `<img src="${item.url}" class="max-h-[60vh] w-auto rounded-lg object-contain">`;
-
-            document.getElementById('preview-modal').classList.remove('hidden');
-        }
-
-        function closeModal() {
-            document.getElementById('preview-modal').classList.add('hidden');
-            document.getElementById('modal-body').innerHTML = '';
-        }
-
-        function copyText(inputId, successMsg) {
-            const input = document.getElementById(inputId);
-            input.select();
-            input.setSelectionRange(0, 99999);
-            try {
-                document.execCommand('copy');
-                showToast(successMsg, 'success');
-            } catch (e) {
-                showToast('Gagal menyalin teks.', 'error');
-            }
-        }
-
-        function formatDuration(sec) {
-            const m = Math.floor(sec / 60).toString().padStart(2, '0');
-            const s = (sec % 60).toString().padStart(2, '0');
-            return `${m}:${s}`;
-        }
-
-        function formatBytes(bytes) {
-            if (!bytes) return '0 B';
-            const k = 1024;
-            const sizes = ['B', 'KB', 'MB', 'GB'];
-            const i = Math.floor(Math.log(bytes) / Math.log(k));
-            return `${(bytes / Math.pow(k, i)).toFixed(1)} ${sizes[i]}`;
-        }
-
-        function escapeHtml(str) {
-            return str.replace(/[&<>"']/g, (m) => ({
-                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-            }[m]));
-        }
-
-        window.addEventListener('beforeunload', () => {
-            if (peer && !peer.destroyed) peer.destroy();
+      });
+    }
+
+    function attachRemoteStream(remoteStream) {
+      videoEl.srcObject = remoteStream;
+      videoEl.muted = false;
+      updateMuteIcon();
+
+      document.getElementById('emptyStageOverlay').classList.add('hidden');
+      document.getElementById('liveIndicator').classList.remove('hidden');
+      document.getElementById('liveIndicator').classList.add('flex');
+      document.getElementById('viewerStatusMsg').textContent = 'Menerima siaran langsung!';
+
+      // Coba autoplay; jika Safari iOS memblokir audio autoplay, fallback ke muted atau tombol tap
+      const playPromise = videoEl.play();
+      if (playPromise !== undefined) {
+        playPromise.catch(() => {
+          // Coba play dalam kondisi muted dulu (diizinkan oleh Safari iOS)
+          videoEl.muted = true;
+          updateMuteIcon();
+          videoEl.play().catch(() => {
+            document.getElementById('iosTapToPlayOverlay').classList.remove('hidden');
+          });
         });
-    </script>
+      }
+    }
+
+    function forcePlayVideo() {
+      videoEl.play().then(() => {
+        document.getElementById('iosTapToPlayOverlay').classList.add('hidden');
+      }).catch(err => {
+        showToast('Gagal memutar video: ' + err.message);
+      });
+    }
+
+    // ==========================================
+    // PENYEMPURNAAN FULLSCREEN IPHONE & IPAD (IOS/IPADOS)
+    // ==========================================
+    function toggleSmartFullscreen() {
+      // 1. Prioritas Khusus iPhone / iPad Safari: webkitEnterFullscreen langsung pada elemen <video>
+      if (typeof videoEl.webkitEnterFullscreen === 'function') {
+        try {
+          if (videoEl.webkitDisplayingFullscreen) {
+            videoEl.webkitExitFullscreen();
+          } else {
+            videoEl.webkitEnterFullscreen();
+          }
+          return;
+        } catch (err) {
+          console.warn('webkitEnterFullscreen fallback ke Theater Mode:', err);
+          toggleTheaterMode(true);
+          return;
+        }
+      }
+
+      // 2. Standard Fullscreen API untuk Desktop & Android
+      const fsElement = document.fullscreenElement || document.webkitFullscreenElement;
+      if (!fsElement) {
+        if (stageWrapper.requestFullscreen) {
+          stageWrapper.requestFullscreen().catch(() => toggleTheaterMode(true));
+        } else if (stageWrapper.webkitRequestFullscreen) {
+          stageWrapper.webkitRequestFullscreen();
+        } else {
+          toggleTheaterMode(true);
+        }
+      } else {
+        if (document.exitFullscreen) {
+          document.exitFullscreen();
+        } else if (document.webkitExitFullscreen) {
+          document.webkitExitFullscreen();
+        }
+      }
+    }
+
+    // Mode Theater / Full-Viewport (100dvh) — Memenuhi 100% layar HP/Tablet tanpa menyembunyikan Laser & Reaksi
+    function toggleTheaterMode(forceState = null) {
+      isTheaterMode = forceState !== null ? forceState : !isTheaterMode;
+      const exitBtn = document.getElementById('exitTheaterTopBtn');
+
+      if (isTheaterMode) {
+        document.body.classList.add('theater-active');
+        exitBtn.classList.remove('hidden');
+        exitBtn.classList.add('flex');
+        showToast('Mode Theater Aktif (100% Layar)');
+      } else {
+        document.body.classList.remove('theater-active');
+        exitBtn.classList.add('hidden');
+        exitBtn.classList.remove('flex');
+      }
+    }
+
+    // ==========================================
+    // DATA CHANNEL (CHAT, LASER POINTER, REAKSI)
+    // ==========================================
+    function setupDataConnection(conn) {
+      dataConnections.set(conn.peer, conn);
+      updateViewerCount();
+
+      conn.on('data', (data) => {
+        if (!data || !data.type) return;
+
+        if (data.type === 'request-stream' && currentRole === 'presenter' && localStream) {
+          const call = peer.call(data.peerId, localStream);
+          activeCalls.set(data.peerId, call);
+        } else if (data.type === 'chat') {
+          appendChatMessage(data.sender, data.text, false);
+        } else if (data.type === 'reaction') {
+          spawnEmoji(data.emoji);
+        } else if (data.type === 'laser') {
+          renderRemoteLaser(data.x, data.y, data.active);
+        } else if (data.type === 'stream-stopped' && currentRole === 'viewer') {
+          videoEl.srcObject = null;
+          document.getElementById('emptyStageOverlay').classList.remove('hidden');
+          document.getElementById('liveIndicator').classList.add('hidden');
+          showToast('Presenter telah menghentikan siaran.');
+        }
+      });
+
+      conn.on('close', () => {
+        dataConnections.delete(conn.peer);
+        activeCalls.delete(conn.peer);
+        updateViewerCount();
+      });
+    }
+
+    function broadcastData(payload) {
+      dataConnections.forEach(conn => {
+        if (conn.open) conn.send(payload);
+      });
+      if (viewerConnection && viewerConnection.open) {
+        viewerConnection.send(payload);
+      }
+    }
+
+    function updateViewerCount() {
+      const count = Math.max(activeCalls.size, dataConnections.size);
+      document.getElementById('viewerCountBadge').textContent = `${count} Penonton`;
+    }
+
+    // Chat
+    function sendChatMessage(e) {
+      e.preventDefault();
+      const input = document.getElementById('chatInput');
+      const text = input.value.trim();
+      if (!text) return;
+
+      const senderLabel = currentRole === 'presenter' ? 'Presenter' : 'Viewer';
+      appendChatMessage('Anda', text, true);
+      broadcastData({ type: 'chat', sender: senderLabel, text });
+      input.value = '';
+    }
+
+    function appendChatMessage(sender, text, isSelf) {
+      const box = document.getElementById('chatMessages');
+      const item = document.createElement('div');
+      item.className = isSelf
+        ? 'ml-6 bg-cyan-500/15 border border-cyan-500/30 rounded-xl p-2.5 text-slate-100'
+        : 'mr-6 bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-slate-200';
+      item.innerHTML = `<div class="text-[10px] font-bold ${isSelf ? 'text-cyan-400' : 'text-emerald-400'} mb-0.5">${sender}</div><div>${escapeHtml(text)}</div>`;
+      box.appendChild(item);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    // Reaksi Emoji
+    function sendReaction(emoji) {
+      spawnEmoji(emoji);
+      broadcastData({ type: 'reaction', emoji });
+    }
+
+    function spawnEmoji(emoji) {
+      const layer = document.getElementById('emojiLayer');
+      const el = document.createElement('div');
+      el.className = 'floating-emoji';
+      el.textContent = emoji;
+      el.style.left = (15 + Math.random() * 70) + '%';
+      layer.appendChild(el);
+      setTimeout(() => el.remove(), 2500);
+    }
+
+    // Laser Pointer Jarak Jauh
+    function toggleLaserMode() {
+      laserEnabled = !laserEnabled;
+      document.getElementById('laserStateText').textContent = laserEnabled ? 'ON' : 'OFF';
+      document.getElementById('btnLaser').classList.toggle('border-pink-500', laserEnabled);
+      if (!laserEnabled) {
+        document.getElementById('remoteLaserDot').classList.add('hidden');
+        broadcastData({ type: 'laser', active: false });
+      }
+      showToast(laserEnabled ? 'Arahkan kursor/jari di layar video untuk Laser Pointer' : 'Laser Pointer dimatikan');
+    }
+
+    function handlePointerLaser(clientX, clientY) {
+      if (!laserEnabled) return;
+      const rect = stageWrapper.getBoundingClientRect();
+      const xPct = ((clientX - rect.left) / rect.width) * 100;
+      const yPct = ((clientY - rect.top) / rect.height) * 100;
+      if (xPct < 0 || xPct > 100 || yPct < 0 || yPct > 100) return;
+
+      renderRemoteLaser(xPct, yPct, true);
+      broadcastData({ type: 'laser', x: xPct, y: yPct, active: true });
+    }
+
+    stageWrapper.addEventListener('mousemove', (e) => handlePointerLaser(e.clientX, e.clientY));
+    stageWrapper.addEventListener('touchmove', (e) => {
+      if (e.touches.length > 0) handlePointerLaser(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+
+    function renderRemoteLaser(xPct, yPct, active) {
+      const dot = document.getElementById('remoteLaserDot');
+      if (!active) {
+        dot.classList.add('hidden');
+        return;
+      }
+      dot.classList.remove('hidden');
+      dot.style.left = xPct + '%';
+      dot.style.top = yPct + '%';
+    }
+
+    // ==========================================
+    // AUDIO, SCREENSHOT & SCREEN RECORDER
+    // ==========================================
+    function toggleMuteAudio() {
+      videoEl.muted = !videoEl.muted;
+      updateMuteIcon();
+    }
+
+    function updateMuteIcon() {
+      document.getElementById('iconMuted').classList.toggle('hidden', !videoEl.muted);
+      document.getElementById('iconUnmuted').classList.toggle('hidden', videoEl.muted);
+    }
+
+    function takeScreenshot() {
+      if (!videoEl.srcObject) {
+        showToast('Belum ada tampilan layar aktif untuk di-screenshot.');
+        return;
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = videoEl.videoWidth || 1280;
+      canvas.height = videoEl.videoHeight || 720;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+
+      const link = document.createElement('a');
+      link.download = `layarkita-shot-${Date.now()}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+      showToast('Screenshot berhasil disimpan!');
+    }
+
+    function toggleRecording() {
+      const stream = videoEl.srcObject;
+      if (!stream) {
+        showToast('Mulai siaran atau hubungkan ke room terlebih dahulu.');
+        return;
+      }
+
+      if (mediaRecorder && mediaRecorder.state === 'recording') {
+        mediaRecorder.stop();
+        return;
+      }
+
+      recordedChunks = [];
+      try {
+        mediaRecorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+      } catch (e) {
+        mediaRecorder = new MediaRecorder(stream);
+      }
+
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data.size > 0) recordedChunks.push(e.data);
+      };
+
+      mediaRecorder.onstop = () => {
+        clearInterval(recInterval);
+        document.getElementById('recIndicator').classList.add('hidden');
+        document.getElementById('recIndicator').classList.remove('flex');
+        document.getElementById('btnRecordLabel').textContent = 'Rekam Layar';
+
+        const blob = new Blob(recordedChunks, { type: 'video/webm' });
+        const url = URL.createObjectURL(blob);
+        document.getElementById('downloadRecLink').href = url;
+        document.getElementById('recordingMetaText').textContent = `Durasi ${formatTime(recSeconds)} • Ukuran ${(blob.size / (1024 * 1024)).toFixed(2)} MB`;
+        document.getElementById('recordingResultCard').classList.remove('hidden');
+        showToast('Rekaman siap diunduh!');
+      };
+
+      mediaRecorder.start();
+      recSeconds = 0;
+      document.getElementById('recTimer').textContent = '00:00';
+      document.getElementById('recIndicator').classList.remove('hidden');
+      document.getElementById('recIndicator').classList.add('flex');
+      document.getElementById('btnRecordLabel').textContent = 'Stop Rekam';
+
+      recInterval = setInterval(() => {
+        recSeconds++;
+        document.getElementById('recTimer').textContent = formatTime(recSeconds);
+      }, 1000);
+    }
+
+    // ==========================================
+    // UTILITIES
+    // ==========================================
+    function copyRoomCode() {
+      navigator.clipboard.writeText(myPeerId);
+      showToast(`Kode Room ${myPeerId} disalin!`);
+    }
+
+    function copyInviteLink() {
+      const url = `${window.location.origin}${window.location.pathname}?room=${myPeerId}`;
+      navigator.clipboard.writeText(url);
+      showToast('Link undangan Viewer disalin! Kirim ke iPhone/iPad tujuan.');
+    }
+
+    function formatTime(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      document.getElementById('toastText').textContent = msg;
+      box.classList.remove('opacity-0', 'translate-y-3');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        box.classList.add('opacity-0', 'translate-y-3');
+      }, 3000);
+    }
+
+    // Boot Aplikasi
+    window.addEventListener('DOMContentLoaded', () => {
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.get('room')) {
+        switchRole('viewer');
+      }
+      initPeer();
+    });
+  </script>
 </body>
 </html>
